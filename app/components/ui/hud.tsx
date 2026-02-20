@@ -61,8 +61,14 @@ export function HUD() {
     }
   }
 
-  const shipDotStyle = projectToMap(shipPosition.x, shipPosition.z)
-  const blackHoleDotStyle = projectToMap(blackHolePos.x, blackHolePos.z)
+  const projectRelativeToShip = (targetX: number, targetZ: number) => {
+    const relX = targetX - shipPosition.x
+    const relZ = targetZ - shipPosition.z
+    return projectToMap(relX, relZ)
+  }
+
+  const sunDotStyle = projectRelativeToShip(0, 0)
+  const blackHoleDotStyle = projectRelativeToShip(blackHolePos.x, blackHolePos.z)
 
   return (
     <div className="absolute inset-0 pointer-events-none">
@@ -131,30 +137,30 @@ export function HUD() {
         </div>
       </div>
 
-      {/* Top center - Minimap */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-auto">
-        <div className="bg-background/80 backdrop-blur-md border border-primary/30 rounded-lg p-3 space-y-2 min-w-[220px]">
+      {/* Right side - Minimap */}
+      <div className="absolute top-1/2 right-4 -translate-y-1/2 pointer-events-auto">
+        <div className="bg-background/80 backdrop-blur-md border border-primary/30 rounded-lg p-2.5 space-y-2 min-w-[170px]">
           <div className="text-xs text-muted-foreground uppercase tracking-wider border-b border-primary/20 pb-2">
             Solar Map
           </div>
 
-          <div className="relative w-44 h-44 mx-auto rounded-full border border-primary/30 bg-black/40 overflow-hidden">
+          <div className="relative w-32 h-32 mx-auto rounded-full border border-primary/30 bg-black/40 overflow-hidden">
             <div className="absolute left-1/2 top-1/2 w-[88%] h-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-400/15" />
             <div className="absolute left-1/2 top-1/2 w-[56%] h-[56%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-300/20" />
 
             <div
-              className="absolute w-3 h-3 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(253,224,71,0.8)] -translate-x-1/2 -translate-y-1/2"
-              style={{ left: "50%", top: "50%" }}
+              className="absolute w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_rgba(253,224,71,0.8)] -translate-x-1/2 -translate-y-1/2"
+              style={sunDotStyle}
               title="Sun"
             />
             <div
-              className="absolute w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)] -translate-x-1/2 -translate-y-1/2"
+              className="absolute w-2 h-2 rounded-full bg-red-500 shadow-[0_0_7px_rgba(239,68,68,0.7)] -translate-x-1/2 -translate-y-1/2"
               style={blackHoleDotStyle}
               title="Black Hole"
             />
             <div
-              className="absolute w-3 h-3 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.9)] -translate-x-1/2 -translate-y-1/2"
-              style={shipDotStyle}
+              className="absolute w-2.5 h-2.5 rounded-full bg-cyan-300 shadow-[0_0_9px_rgba(34,211,238,0.95)] -translate-x-1/2 -translate-y-1/2"
+              style={{ left: "50%", top: "50%" }}
               title="Ship"
             />
           </div>
