@@ -68,6 +68,7 @@ export interface SimulationState {
   setSelectedBody: (body: CelestialBody | null) => void
   triggerWormhole: () => void
   completeWormhole: () => void
+  returnToSolarSystem: () => void
   reset: () => void
 }
 
@@ -136,6 +137,15 @@ export const useSimulationStore = create<SimulationState>((set, get) => ({
       })
     }
   },
+
+  returnToSolarSystem: () =>
+    set({
+      shipPosition: { x: 0, y: 5, z: 50 },
+      shipVelocity: { x: 0, y: 0, z: 0 },
+      velocityFraction: 0,
+      isInWormhole: false,
+      wormholeExitPosition: null,
+    }),
 
   reset: () =>
     set({

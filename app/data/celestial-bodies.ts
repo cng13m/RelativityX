@@ -166,5 +166,23 @@ export function getScaledRadius(radius: number, type: string): number {
   return Math.max(0.2, Math.log10(radius) * 0.4)
 }
 
+export const BLACK_HOLE_DISTANCE_MULTIPLIER = 18
+
+export function getBlackHoleScenePosition(): { x: number; y: number; z: number } {
+  const blackHole = CELESTIAL_BODIES.find((body) => body.id === "blackhole")
+  if (!blackHole) {
+    return { x: 0, y: 0, z: 0 }
+  }
+
+  const angle = blackHole.initialAngle || 0
+  const distance = getScaledDistance(blackHole.distanceFromSun) * BLACK_HOLE_DISTANCE_MULTIPLIER
+
+  return {
+    x: Math.cos(angle) * distance,
+    y: 0,
+    z: Math.sin(angle) * distance,
+  }
+}
+
 export const SCALE_FACTOR = 0.015
 export const SIZE_SCALE = 0.0001

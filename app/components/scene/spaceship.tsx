@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useEffect, useCallback } from "react"
+import { useRef, useEffect, useCallback, useMemo } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
 import { useSimulationStore, SPEED_MODES, type SpeedMode } from "../../store/simulation-store"
@@ -16,9 +16,52 @@ interface KeyState {
   rollRight: boolean
 }
 
+function createShipHullTexture(size = 512): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas")
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext("2d")
+  if (!ctx) {
+    const fallback = new THREE.CanvasTexture(canvas)
+    fallback.needsUpdate = true
+    return fallback
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, size, size)
+  grad.addColorStop(0, "#1f2f3d")
+  grad.addColorStop(0.5, "#6f8399")
+  grad.addColorStop(1, "#172430")
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, size, size)
+
+  ctx.strokeStyle = "rgba(210, 230, 255, 0.18)"
+  ctx.lineWidth = 2
+  for (let i = 0; i < 18; i++) {
+    const y = (i / 18) * size
+    ctx.beginPath()
+    ctx.moveTo(0, y)
+    ctx.lineTo(size, y + (Math.random() - 0.5) * 20)
+    ctx.stroke()
+  }
+
+  for (let i = 0; i < 120; i++) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.03 + Math.random() * 0.09})`
+    ctx.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 8, 2 + Math.random() * 8)
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(2, 2)
+  texture.needsUpdate = true
+  return texture
+}
+
 export function Spaceship() {
   const meshRef = useRef<THREE.Group>(null)
   const { camera } = useThree()
+  const hullTexture = useMemo(() => createShipHullTexture(), [])
 
   const baseFOVRef = useRef(75)
   const currentFOVRef = useRef(75)
@@ -235,34 +278,65 @@ export function Spaceship() {
 
   return (
     <group ref={meshRef} position={[0, 5, 50]}>
-      {/* Spaceship body */}
-      <mesh>
-        <coneGeometry args={[0.3, 1.2, 8]} />
-        <meshStandardMaterial color="#64748b" metalness={0.8} roughness={0.2} />
+      {/* Main fuselage */}
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.26, 0.34, 1.9, 24]} />
+        <meshStandardMaterial map={hullTexture} metalness={0.75} roughness={0.24} />
+      </mesh>
+
+      {/* Nose cone */}
+      <mesh position={[0, 0, -1.12]}>
+        <coneGeometry args={[0.26, 0.62, 24]} />
+        <meshStandardMaterial map={hullTexture} metalness={0.8} roughness={0.2} />
+      </mesh>
+
+      {/* Tail cap */}
+      <mesh position={[0, 0, 0.95]} rotation={[Math.PI, 0, 0]}>
+        <coneGeometry args={[0.3, 0.45, 20]} />
+        <meshStandardMaterial map={hullTexture} metalness={0.75} roughness={0.24} />
       </mesh>
 
       {/* Cockpit */}
-      <mesh position={[0, 0.1, -0.2]}>
-        <sphereGeometry args={[0.2, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#06b6d4" metalness={0.9} roughness={0.1} transparent opacity={0.8} />
+      <mesh position={[0, 0.18, -0.58]}>
+        <sphereGeometry args={[0.22, 24, 24, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshPhysicalMaterial
+          color="#4fd5ff"
+          emissive="#0bbde4"
+          emissiveIntensity={0.3}
+          metalness={0.1}
+          roughness={0.08}
+          transmission={0.35}
+          transparent
+          opacity={0.88}
+        />
       </mesh>
 
       {/* Wings */}
-      <mesh position={[0.5, -0.2, 0.2]} rotation={[0, 0, Math.PI / 6]}>
-        <boxGeometry args={[0.6, 0.05, 0.4]} />
-        <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.3} />
+      <mesh position={[0.65, -0.12, 0.0]} rotation={[0.08, 0, Math.PI / 8]}>
+        <boxGeometry args={[1.05, 0.05, 0.56]} />
+        <meshStandardMaterial map={hullTexture} metalness={0.78} roughness={0.22} />
       </mesh>
-      <mesh position={[-0.5, -0.2, 0.2]} rotation={[0, 0, -Math.PI / 6]}>
-        <boxGeometry args={[0.6, 0.05, 0.4]} />
-        <meshStandardMaterial color="#475569" metalness={0.7} roughness={0.3} />
+      <mesh position={[-0.65, -0.12, 0.0]} rotation={[0.08, 0, -Math.PI / 8]}>
+        <boxGeometry args={[1.05, 0.05, 0.56]} />
+        <meshStandardMaterial map={hullTexture} metalness={0.78} roughness={0.22} />
+      </mesh>
+
+      {/* Vertical stabilizer */}
+      <mesh position={[0, 0.33, 0.45]} rotation={[0.12, 0, 0]}>
+        <boxGeometry args={[0.08, 0.36, 0.35]} />
+        <meshStandardMaterial map={hullTexture} metalness={0.72} roughness={0.24} />
       </mesh>
 
       {/* Engine glow */}
-      <mesh position={[0, -0.6, 0]}>
-        <sphereGeometry args={[0.15, 16, 16]} />
-        <meshBasicMaterial color="#06b6d4" />
+      <mesh position={[0, 0, 1.26]}>
+        <sphereGeometry args={[0.14, 20, 20]} />
+        <meshBasicMaterial color="#2de2ff" />
       </mesh>
-      <pointLight position={[0, -0.6, 0]} color="#06b6d4" intensity={1} distance={5} />
+      <mesh position={[0, 0, 1.42]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.08, 0.44, 18]} />
+        <meshBasicMaterial color="#8cf4ff" transparent opacity={0.7} />
+      </mesh>
+      <pointLight position={[0, 0, 1.15]} color="#06d2ff" intensity={1.4} distance={9} />
     </group>
   )
 }

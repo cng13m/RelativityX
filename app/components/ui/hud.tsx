@@ -3,6 +3,7 @@
 import { useSimulationStore, SPEED_MODES } from "../../store/simulation-store"
 import { formatTime, formatVelocity, calculateLorentzFactor } from "../../physics/relativity"
 import { useEffect, useState } from "react"
+import { getBlackHoleScenePosition } from "../../data/celestial-bodies"
 
 export function HUD() {
   const {
@@ -18,6 +19,7 @@ export function HUD() {
     togglePause,
     reset,
     isInWormhole,
+    returnToSolarSystem,
   } = useSimulationStore()
 
   const [fps, setFps] = useState(60)
@@ -44,6 +46,23 @@ export function HUD() {
 
   const modeConfig = SPEED_MODES[speedMode]
   const lorentzFactor = calculateLorentzFactor(velocityFraction)
+  const blackHolePos = getBlackHoleScenePosition()
+
+  const mapRange = 950
+  const shipDistance = Math.sqrt(shipPosition.x * shipPosition.x + shipPosition.z * shipPosition.z)
+  const isOutOfMap = shipDistance > mapRange
+
+  const projectToMap = (x: number, z: number) => {
+    const clampedX = Math.max(-mapRange, Math.min(mapRange, x))
+    const clampedZ = Math.max(-mapRange, Math.min(mapRange, z))
+    return {
+      left: `${50 + (clampedX / mapRange) * 48}%`,
+      top: `${50 + (clampedZ / mapRange) * 48}%`,
+    }
+  }
+
+  const shipDotStyle = projectToMap(shipPosition.x, shipPosition.z)
+  const blackHoleDotStyle = projectToMap(blackHolePos.x, blackHolePos.z)
 
   return (
     <div className="absolute inset-0 pointer-events-none">
@@ -109,6 +128,51 @@ export function HUD() {
               </button>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Top center - Minimap */}
+      <div className="absolute top-4 left-1/2 -translate-x-1/2 pointer-events-auto">
+        <div className="bg-background/80 backdrop-blur-md border border-primary/30 rounded-lg p-3 space-y-2 min-w-[220px]">
+          <div className="text-xs text-muted-foreground uppercase tracking-wider border-b border-primary/20 pb-2">
+            Solar Map
+          </div>
+
+          <div className="relative w-44 h-44 mx-auto rounded-full border border-primary/30 bg-black/40 overflow-hidden">
+            <div className="absolute left-1/2 top-1/2 w-[88%] h-[88%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-400/15" />
+            <div className="absolute left-1/2 top-1/2 w-[56%] h-[56%] -translate-x-1/2 -translate-y-1/2 rounded-full border border-cyan-300/20" />
+
+            <div
+              className="absolute w-3 h-3 rounded-full bg-yellow-300 shadow-[0_0_10px_rgba(253,224,71,0.8)] -translate-x-1/2 -translate-y-1/2"
+              style={{ left: "50%", top: "50%" }}
+              title="Sun"
+            />
+            <div
+              className="absolute w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.7)] -translate-x-1/2 -translate-y-1/2"
+              style={blackHoleDotStyle}
+              title="Black Hole"
+            />
+            <div
+              className="absolute w-3 h-3 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.9)] -translate-x-1/2 -translate-y-1/2"
+              style={shipDotStyle}
+              title="Ship"
+            />
+          </div>
+
+          <div className="text-[11px] text-muted-foreground text-center">
+            XZ Distance: <span className={isOutOfMap ? "text-amber-400 font-mono" : "font-mono"}>{shipDistance.toFixed(1)}</span>
+          </div>
+
+          <button
+            onClick={returnToSolarSystem}
+            className={`w-full px-2 py-1.5 text-xs rounded transition-colors ${
+              isOutOfMap
+                ? "bg-amber-600 hover:bg-amber-700 text-white"
+                : "bg-muted hover:bg-muted/80 text-muted-foreground"
+            }`}
+          >
+            {isOutOfMap ? "Return to Solar System" : "Snap Back to Solar System"}
+          </button>
         </div>
       </div>
 
@@ -209,8 +273,8 @@ export function HUD() {
       {/* Center - Controls help */}
       <div className="absolute bottom-20 left-1/2 -translate-x-1/2 pointer-events-auto">
         <div className="bg-background/60 backdrop-blur-sm border border-primary/20 rounded-lg px-4 py-2 text-xs text-muted-foreground">
-          <span className="font-mono">W/S</span> Forward/Back • <span className="font-mono">A/D</span> Turn •{" "}
-          <span className="font-mono">Space/Shift</span> Up/Down • <span className="font-mono">Q/E</span> Roll •{" "}
+          <span className="font-mono">W/S</span> Forward/Back | <span className="font-mono">A/D</span> Turn |{" "}
+          <span className="font-mono">Space/Shift</span> Up/Down | <span className="font-mono">Q/E</span> Roll |{" "}
           <span className="font-mono">1-6</span> Speed Mode
         </div>
       </div>

@@ -13,15 +13,160 @@ interface PlanetProps {
   onClick: (body: CelestialBody) => void
 }
 
+function createPlanetTexture(bodyId: string, size = 512): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas")
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext("2d")
+  if (!ctx) {
+    const fallback = new THREE.CanvasTexture(canvas)
+    fallback.needsUpdate = true
+    return fallback
+  }
+
+  const gradient = ctx.createLinearGradient(0, 0, 0, size)
+  switch (bodyId) {
+    case "earth":
+      gradient.addColorStop(0, "#21407f")
+      gradient.addColorStop(0.45, "#2f7ec2")
+      gradient.addColorStop(1, "#1d3f76")
+      break
+    case "mars":
+      gradient.addColorStop(0, "#5d2412")
+      gradient.addColorStop(0.5, "#a3472b")
+      gradient.addColorStop(1, "#6f2d17")
+      break
+    case "venus":
+      gradient.addColorStop(0, "#8e6a3f")
+      gradient.addColorStop(0.5, "#d2a164")
+      gradient.addColorStop(1, "#9b7445")
+      break
+    case "jupiter":
+      gradient.addColorStop(0, "#7f5539")
+      gradient.addColorStop(0.4, "#d2b48c")
+      gradient.addColorStop(1, "#9b7a58")
+      break
+    case "saturn":
+      gradient.addColorStop(0, "#8a7752")
+      gradient.addColorStop(0.5, "#d8c190")
+      gradient.addColorStop(1, "#a9946a")
+      break
+    case "uranus":
+      gradient.addColorStop(0, "#6aa5bc")
+      gradient.addColorStop(0.5, "#9fd4e5")
+      gradient.addColorStop(1, "#7cb7cc")
+      break
+    case "neptune":
+      gradient.addColorStop(0, "#1f3b8c")
+      gradient.addColorStop(0.5, "#315bc7")
+      gradient.addColorStop(1, "#2748a4")
+      break
+    case "mercury":
+      gradient.addColorStop(0, "#6c6c6c")
+      gradient.addColorStop(0.5, "#a3a3a3")
+      gradient.addColorStop(1, "#757575")
+      break
+    case "moon":
+      gradient.addColorStop(0, "#757575")
+      gradient.addColorStop(0.5, "#b8b8b8")
+      gradient.addColorStop(1, "#8e8e8e")
+      break
+    default:
+      gradient.addColorStop(0, "#7d7d7d")
+      gradient.addColorStop(0.5, "#afafaf")
+      gradient.addColorStop(1, "#8f8f8f")
+  }
+
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, size, size)
+
+  if (bodyId === "jupiter" || bodyId === "saturn" || bodyId === "uranus" || bodyId === "neptune") {
+    for (let y = 0; y < size; y += 8) {
+      const bandAlpha = 0.04 + Math.random() * 0.18
+      const r = 180 + Math.floor(Math.random() * 55)
+      const g = 130 + Math.floor(Math.random() * 80)
+      const b = 90 + Math.floor(Math.random() * 100)
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${bandAlpha})`
+      ctx.fillRect(0, y, size, 4 + Math.random() * 10)
+    }
+    if (bodyId === "jupiter") {
+      ctx.fillStyle = "rgba(173, 74, 41, 0.6)"
+      ctx.beginPath()
+      ctx.ellipse(size * 0.65, size * 0.62, size * 0.12, size * 0.07, 0.1, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  } else {
+    for (let i = 0; i < 1800; i++) {
+      const x = Math.random() * size
+      const y = Math.random() * size
+      const radius = Math.random() * (bodyId === "moon" || bodyId === "mercury" ? 8 : 5)
+      if (bodyId === "earth") {
+        ctx.fillStyle = `rgba(${20 + Math.random() * 50}, ${120 + Math.random() * 90}, ${20 + Math.random() * 40}, ${0.15 + Math.random() * 0.3})`
+      } else {
+        const shade = 80 + Math.random() * 120
+        ctx.fillStyle = `rgba(${shade}, ${shade * 0.85}, ${shade * 0.75}, ${0.05 + Math.random() * 0.2})`
+      }
+      ctx.beginPath()
+      ctx.arc(x, y, radius, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  if (bodyId === "earth" || bodyId === "venus") {
+    for (let i = 0; i < 380; i++) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.03 + Math.random() * 0.18})`
+      const x = Math.random() * size
+      const y = Math.random() * size
+      const w = 8 + Math.random() * 40
+      const h = 3 + Math.random() * 10
+      ctx.beginPath()
+      ctx.ellipse(x, y, w, h, Math.random() * Math.PI, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
+function createBumpTexture(bodyId: string, size = 512): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas")
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext("2d")
+  if (!ctx) {
+    const fallback = new THREE.CanvasTexture(canvas)
+    fallback.needsUpdate = true
+    return fallback
+  }
+
+  const rocky = bodyId === "mercury" || bodyId === "moon" || bodyId === "mars"
+  for (let i = 0; i < size * size; i++) {
+    const x = i % size
+    const y = Math.floor(i / size)
+    const n = rocky ? 90 + Math.random() * 165 : 130 + Math.random() * 80
+    ctx.fillStyle = `rgb(${n}, ${n}, ${n})`
+    ctx.fillRect(x, y, 1, 1)
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.needsUpdate = true
+  return texture
+}
+
 function Planet({ body, onClick }: PlanetProps) {
   const meshRef = useRef<THREE.Mesh>(null)
-  const ringsRef = useRef<THREE.Mesh>(null)
+  const ringsRef = useRef<THREE.Group>(null)
   const atmosphereRef = useRef<THREE.Mesh>(null)
   const cloudsRef = useRef<THREE.Mesh>(null)
 
   const scaledRadius = getScaledRadius(body.radius, body.type)
   const scaledDistance = getScaledDistance(body.distanceFromSun)
   const initialAngle = body.initialAngle || 0
+  const surfaceTexture = useMemo(() => createPlanetTexture(body.id), [body.id])
+  const bumpTexture = useMemo(() => createBumpTexture(body.id), [body.id])
 
   const orbitPoints = useMemo(() => {
     if (body.distanceFromSun === 0) return null
@@ -87,25 +232,65 @@ function Planet({ body, onClick }: PlanetProps) {
   const getPlanetMaterial = () => {
     switch (body.id) {
       case "earth":
-        return <meshStandardMaterial color="#4A90D9" roughness={0.7} metalness={0.1} />
+        return (
+          <meshStandardMaterial
+            map={surfaceTexture}
+            bumpMap={bumpTexture}
+            bumpScale={0.08}
+            roughness={0.62}
+            metalness={0.08}
+          />
+        )
       case "mars":
-        return <meshStandardMaterial color="#CD5C5C" roughness={0.9} metalness={0.1} />
+        return (
+          <meshStandardMaterial
+            map={surfaceTexture}
+            bumpMap={bumpTexture}
+            bumpScale={0.18}
+            roughness={0.82}
+            metalness={0.05}
+          />
+        )
       case "venus":
-        return <meshStandardMaterial color="#DEB887" roughness={0.6} metalness={0.1} />
+        return (
+          <meshStandardMaterial
+            map={surfaceTexture}
+            bumpMap={bumpTexture}
+            bumpScale={0.06}
+            roughness={0.55}
+            metalness={0.08}
+          />
+        )
       case "jupiter":
-        return <meshStandardMaterial color="#D4A574" roughness={0.8} metalness={0.05} />
+        return <meshStandardMaterial map={surfaceTexture} roughness={0.72} metalness={0.03} />
       case "saturn":
-        return <meshStandardMaterial color="#F4D59E" roughness={0.8} metalness={0.05} />
+        return <meshStandardMaterial map={surfaceTexture} roughness={0.72} metalness={0.03} />
       case "uranus":
-        return <meshStandardMaterial color="#AFDBF5" roughness={0.7} metalness={0.1} />
+        return <meshStandardMaterial map={surfaceTexture} roughness={0.62} metalness={0.05} />
       case "neptune":
-        return <meshStandardMaterial color="#5B5DDF" roughness={0.7} metalness={0.1} />
+        return <meshStandardMaterial map={surfaceTexture} roughness={0.64} metalness={0.05} />
       case "mercury":
-        return <meshStandardMaterial color="#8B8B8B" roughness={0.95} metalness={0.2} />
+        return (
+          <meshStandardMaterial
+            map={surfaceTexture}
+            bumpMap={bumpTexture}
+            bumpScale={0.22}
+            roughness={0.92}
+            metalness={0.1}
+          />
+        )
       case "moon":
-        return <meshStandardMaterial color="#B8B8B8" roughness={0.95} metalness={0.1} />
+        return (
+          <meshStandardMaterial
+            map={surfaceTexture}
+            bumpMap={bumpTexture}
+            bumpScale={0.24}
+            roughness={0.94}
+            metalness={0.05}
+          />
+        )
       default:
-        return <meshStandardMaterial color={body.color} roughness={0.8} metalness={0.2} />
+        return <meshStandardMaterial map={surfaceTexture} color={body.color} roughness={0.8} metalness={0.2} />
     }
   }
 
@@ -137,7 +322,7 @@ function Planet({ body, onClick }: PlanetProps) {
           onClick(body)
         }}
       >
-        <sphereGeometry args={[scaledRadius, 64, 64]} />
+        <sphereGeometry args={[scaledRadius, 96, 96]} />
         {body.type === "star" ? <meshBasicMaterial color="#FDB813" /> : getPlanetMaterial()}
       </mesh>
 
@@ -171,8 +356,8 @@ function Planet({ body, onClick }: PlanetProps) {
 
       {body.id === "earth" && (
         <mesh ref={cloudsRef} position={[initialX, 0, initialZ]}>
-          <sphereGeometry args={[scaledRadius * 1.02, 32, 32]} />
-          <meshStandardMaterial color="#FFFFFF" transparent opacity={0.35} roughness={1} />
+          <sphereGeometry args={[scaledRadius * 1.024, 64, 64]} />
+          <meshStandardMaterial color="#FFFFFF" transparent opacity={0.32} roughness={1} />
         </mesh>
       )}
 

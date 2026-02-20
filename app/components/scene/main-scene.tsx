@@ -27,7 +27,7 @@ function SceneContent() {
       <Spaceship />
 
       {/* Controls only in free camera mode */}
-      {cameraMode === "free" && <OrbitControls enableDamping dampingFactor={0.05} maxDistance={500} />}
+      {cameraMode === "free" && <OrbitControls enableDamping dampingFactor={0.05} maxDistance={3500} />}
     </>
   )
 }

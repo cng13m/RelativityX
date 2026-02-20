@@ -3,7 +3,7 @@
 import { useRef, useMemo } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
-import { CELESTIAL_BODIES, getScaledDistance } from "../../data/celestial-bodies"
+import { CELESTIAL_BODIES, getBlackHoleScenePosition } from "../../data/celestial-bodies"
 import { useSimulationStore } from "../../store/simulation-store"
 
 function RelativisticJet({ direction }: { direction: 1 | -1 }) {
@@ -58,43 +58,88 @@ function RelativisticJet({ direction }: { direction: 1 | -1 }) {
 
 function AccretionDisk() {
   const diskRef = useRef<THREE.Group>(null)
-  const rings = useRef<THREE.Mesh[]>([])
+  const ringRefs = useRef<THREE.Mesh[]>([])
+
+  const diskTexture = useMemo(() => {
+    const size = 768
+    const canvas = document.createElement("canvas")
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return null
+
+    const cx = size / 2
+    const cy = size / 2
+    const gradient = ctx.createRadialGradient(cx, cy, size * 0.08, cx, cy, size * 0.46)
+    gradient.addColorStop(0, "rgba(255,255,255,1)")
+    gradient.addColorStop(0.2, "rgba(255, 206, 83, 1)")
+    gradient.addColorStop(0.5, "rgba(255, 102, 0, 0.95)")
+    gradient.addColorStop(1, "rgba(55, 0, 90, 0)")
+
+    ctx.fillStyle = gradient
+    ctx.beginPath()
+    ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2)
+    ctx.fill()
+
+    for (let i = 0; i < 700; i++) {
+      const angle = Math.random() * Math.PI * 2
+      const radius = size * (0.12 + Math.random() * 0.35)
+      const x = cx + Math.cos(angle) * radius
+      const y = cy + Math.sin(angle) * radius
+      const streakLen = 6 + Math.random() * 20
+      ctx.strokeStyle = `rgba(255, ${120 + Math.random() * 120}, ${40 + Math.random() * 60}, ${0.06 + Math.random() * 0.2})`
+      ctx.lineWidth = 0.5 + Math.random() * 1.8
+      ctx.beginPath()
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + Math.cos(angle + Math.PI / 2) * streakLen, y + Math.sin(angle + Math.PI / 2) * streakLen)
+      ctx.stroke()
+    }
+
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.needsUpdate = true
+    return texture
+  }, [])
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime()
-    rings.current.forEach((ring, i) => {
+    ringRefs.current.forEach((ring, i) => {
       if (ring) {
-        // Inner rings spin faster (Keplerian motion)
-        ring.rotation.z = t * (0.8 - i * 0.15)
+        ring.rotation.z = t * (1.15 - i * 0.28)
       }
     })
+
+    if (diskRef.current) {
+      diskRef.current.rotation.y = t * 0.03
+    }
   })
 
   const ringConfigs = [
-    { inner: 2.5, outer: 4, color: "#ffffff", opacity: 1 },
-    { inner: 4, outer: 6, color: "#ffcc00", opacity: 0.9 },
-    { inner: 6, outer: 8, color: "#ff6600", opacity: 0.8 },
-    { inner: 8, outer: 11, color: "#ff3300", opacity: 0.6 },
-    { inner: 11, outer: 15, color: "#cc0000", opacity: 0.4 },
-    { inner: 15, outer: 20, color: "#330066", opacity: 0.2 },
+    { inner: 2.8, outer: 7.5, emissive: "#ff7a18", opacity: 0.95 },
+    { inner: 7.3, outer: 15, emissive: "#892cdc", opacity: 0.5 },
   ]
 
   return (
-    <group ref={diskRef} rotation={[Math.PI / 2.5, 0.2, 0]}>
+    <group ref={diskRef} rotation={[Math.PI / 2.45, 0.28, 0]}>
       {ringConfigs.map((config, i) => (
         <mesh
           key={i}
           ref={(el) => {
-            if (el) rings.current[i] = el
+            if (el) ringRefs.current[i] = el
           }}
         >
-          <ringGeometry args={[config.inner, config.outer, 128]} />
-          <meshBasicMaterial
-            color={config.color}
+          <ringGeometry args={[config.inner, config.outer, 192]} />
+          <meshStandardMaterial
+            map={diskTexture || undefined}
+            color="#ffffff"
+            emissive={config.emissive}
+            emissiveIntensity={i === 0 ? 2.5 : 1.2}
             transparent
             opacity={config.opacity}
             side={THREE.DoubleSide}
             blending={THREE.AdditiveBlending}
+            roughness={0.25}
+            metalness={0.05}
           />
         </mesh>
       ))}
@@ -115,14 +160,14 @@ function GravitationalLensing() {
     <group>
       {/* Photon sphere - light orbiting the black hole */}
       <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[3, 0.1, 16, 100]} />
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.8} />
+        <torusGeometry args={[3.2, 0.11, 24, 160]} />
+        <meshBasicMaterial color="#f8fdff" transparent opacity={0.9} />
       </mesh>
 
       {/* Einstein ring effect */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[5, 0.05, 16, 100]} />
-        <meshBasicMaterial color="#aaddff" transparent opacity={0.5} blending={THREE.AdditiveBlending} />
+        <torusGeometry args={[5.4, 0.08, 24, 160]} />
+        <meshBasicMaterial color="#9ecfff" transparent opacity={0.55} blending={THREE.AdditiveBlending} />
       </mesh>
     </group>
   )
@@ -166,13 +211,8 @@ export function BlackHole() {
   const { setSelectedBody, shipPosition, triggerWormhole, isInWormhole, completeWormhole } = useSimulationStore()
 
   const blackHoleData = CELESTIAL_BODIES.find((b) => b.id === "blackhole")!
-  const initialAngle = blackHoleData.initialAngle || 0
-  const distance = getScaledDistance(blackHoleData.distanceFromSun)
-  const positionArray: [number, number, number] = [
-    Math.cos(initialAngle) * distance,
-    0,
-    Math.sin(initialAngle) * distance,
-  ]
+  const blackHolePosition = getBlackHoleScenePosition()
+  const positionArray: [number, number, number] = [blackHolePosition.x, blackHolePosition.y, blackHolePosition.z]
 
   const eventHorizonRadius = 3
 
@@ -207,7 +247,7 @@ export function BlackHole() {
           setSelectedBody(blackHoleData)
         }}
       >
-        <sphereGeometry args={[2, 64, 64]} />
+        <sphereGeometry args={[2.15, 96, 96]} />
         <meshBasicMaterial color="#000000" />
       </mesh>
 
@@ -223,23 +263,23 @@ export function BlackHole() {
 
       {/* Inner glow - Hawking radiation visualization */}
       <mesh ref={glowRef}>
-        <sphereGeometry args={[2.2, 64, 64]} />
-        <meshBasicMaterial color="#ff4400" transparent opacity={0.2} blending={THREE.AdditiveBlending} />
+        <sphereGeometry args={[2.5, 96, 96]} />
+        <meshBasicMaterial color="#ff641f" transparent opacity={0.24} blending={THREE.AdditiveBlending} />
       </mesh>
 
       {/* Outer dark sphere for depth */}
       <mesh>
-        <sphereGeometry args={[25, 32, 32]} />
-        <meshBasicMaterial color="#050510" transparent opacity={0.3} side={THREE.BackSide} />
+        <sphereGeometry args={[32, 40, 40]} />
+        <meshBasicMaterial color="#060611" transparent opacity={0.36} side={THREE.BackSide} />
       </mesh>
 
       {/* Wormhole effect when entering */}
       <WormholeEffect active={isInWormhole} />
 
       {/* Lighting */}
-      <pointLight color="#ff6600" intensity={3} distance={60} decay={2} />
-      <pointLight color="#00ffff" intensity={2} distance={40} decay={2} position={[0, 10, 0]} />
-      <pointLight color="#00ffff" intensity={2} distance={40} decay={2} position={[0, -10, 0]} />
+      <pointLight color="#ff6600" intensity={4} distance={90} decay={2} />
+      <pointLight color="#00ffff" intensity={2.5} distance={60} decay={2} position={[0, 12, 0]} />
+      <pointLight color="#00ffff" intensity={2.5} distance={60} decay={2} position={[0, -12, 0]} />
     </group>
   )
 }
